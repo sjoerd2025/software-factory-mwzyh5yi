@@ -1,0 +1,34 @@
+import type { RepoContext } from "../../config/index.js";
+import type { Implementation, Spec } from "../../schemas/index.js";
+import { renderSpecSections, verbatimCodeSpan } from "../../format/index.js";
+import type { VerifyRun } from "../run-verify.js";
+import { failureReport } from "./verify.js";
+
+interface IssueRef {
+	number: number;
+	title: string;
+}
+
+export function implementMessage(repo: RepoContext, issue: IssueRef, spec: Spec): string {
+	const verify = repo.config.verify.length
+		? repo.config.verify.map((command) => `- ${verbatimCodeSpan(command)}`).join("\n")
+		: "- (none configured: check your work by reading it and running the relevant tests)";
+	return [
+		`Implement the approved spec for issue #${issue.number} in ${repo.fullName}: ${issue.title}`,
+		renderSpecSections(spec),
+		`## Verify commands\n\n${verify}`,
+	].join("\n\n");
+}
+
+export function repairMessage(repo: RepoContext, issue: IssueRef, spec: Spec, runs: readonly VerifyRun[], round: number, rounds: number): string {
+	return `${implementMessage(repo, issue, spec)}\n\n${failureReport(runs)}\n\nThis is repair round ${round} of ${rounds}.`;
+}
+
+export function mergeImplementation(first: Implementation, next: Implementation): Implementation {
+	return {
+		summary: first.summary,
+		filesChanged: [...new Set([...first.filesChanged, ...next.filesChanged])],
+		verification: next.verification,
+		followUps: [...new Set([...first.followUps, ...next.followUps])].slice(0, 20),
+	};
+}
